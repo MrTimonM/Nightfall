@@ -1,0 +1,29 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 20977,
+    "appName": "Nightfall",
+    "appType": "app",
+    "version": { "code": 1, "name": "1.0.0" },
+    "icon": "icon.png",
+    "vender": "Nightfall",
+    "description": "Find the bright centre of the Milky Way: when to look, which way to face and how high to look up."
+  },
+  "permissions": ["data:os.device.info", "device:os.geolocation", "device:os.compass", "device:os.gyroscope", "device:os.local_storage"],
+  "runtime": { "apiVersion": { "compatible": "4.2", "target": "4.2", "minVersion": "4.2" } },
+  "targets": {
+    "common": {
+      "module": {
+        "page": {
+          "pages": ["page/tonight", "page/finder", "page/preview", "page/more", "page/outlook", "page/moon", "page/location", "page/settings", "page/why"]
+        },
+        "app-side": { "path": "app-side/index" }
+      },
+      "platforms": [{ "st": "r" }, { "st": "s" }],
+      "designWidth": 480
+    }
+  },
+  "i18n": { "en-US": { "appName": "Nightfall" } },
+  "defaultLanguage": "en-US",
+  "debug": false
+}
