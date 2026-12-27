@@ -49,6 +49,10 @@ Apache-2.0 asks anyone distributing the app to pass on a copy of that licence. T
 Weather data by [Open-Meteo.com](https://open-meteo.com/), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). **Required attribution in the app:** "Weather data by Open-Meteo.com",
 with the licence named, and a note that values are processed (hourly cloud cover is averaged over a window).
+City search uses the Open-Meteo geocoding API, whose place data comes from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
+**Required attribution in the app:** the search results show "Search by Open-Meteo.com, place data by GeoNames".
+`lib/data/timezones.js` is generated from the IANA time zone database, which is in the public domain.
+
 Open-Meteo's free API is for non-commercial use. Check the [terms](https://open-meteo.com/en/terms) before any commercial release.
 
 ## Magnetic declination

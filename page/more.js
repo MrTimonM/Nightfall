@@ -1,55 +1,50 @@
 import { context, saveSettings, setDemo } from '../lib/state/app-state.js'
-import { createScene, keepScroll } from '../lib/ui/tonight-scene.js'
+import { createList } from '../lib/ui/list.js'
 import { go, goBack, passHome } from '../lib/ui/tonight-nav.js'
 
-let scene = null
+let list = null
 
-function draw() {
+function draw(keep) {
   const ctx = context()
   const { red } = ctx.settings
-  if (scene) scene.clear()
-  const s = (scene = createScene(red))
-  let y = s.header('More', ctx.demo, goBack)
-  const add = (o) => {
-    s.row({ ...o, y })
-    y += (o.h || 76) + 10
-  }
-  const repaint = () => keepScroll(draw)
-  add({ icon: 'ic_list', label: 'Outlook', sub: 'Next seven nights', h: 84, onClick: () => go('page/outlook') })
-  add({ icon: 'ic_moon', label: 'Moon', onClick: () => go('page/moon') })
-  add({
-    icon: 'ic_red', label: 'Red mode', value: red ? 'On' : 'Off', valueW: 60,
-    onClick: () => {
-      saveSettings({ red: !red })
-      repaint()
+  const rows = [
+    { icon: 'ic_list', label: 'Outlook', sub: 'Next seven nights', onClick: () => go('page/outlook') },
+    { icon: 'ic_moon', label: 'Moon', onClick: () => go('page/moon') },
+    {
+      icon: 'ic_red', label: 'Red mode', value: red ? 'On' : 'Off',
+      onClick: () => {
+        saveSettings({ red: !red })
+        draw(true)
+      },
     },
-  })
-  add({
-    icon: 'ic_pin', label: 'Location', sub: ctx.site ? ctx.site.name : 'Not set', h: 84,
-    onClick: () => go('page/location'),
-  })
-  if (ctx.site) add({ icon: 'ic_info', label: 'Why this time', onClick: () => go('page/why') })
-  if (ctx.site) add({ chip: 'nav_small', label: 'Live finder', onClick: () => go('page/finder') })
-  add({ icon: 'ic_gear', label: 'Settings', onClick: () => go('page/settings') })
-  add({
-    icon: 'ic_demo', label: 'Demo', sub: ctx.demo ? 'Tap to go live' : 'Simulated Dhaka', h: 84,
-    value: ctx.demo ? 'On' : 'Off', valueW: 60,
+    { icon: 'ic_pin', label: 'Location', sub: ctx.site ? ctx.site.name : 'Not set', onClick: () => go('page/location') },
+  ]
+  if (ctx.site) {
+    rows.push({ icon: 'ic_info', label: 'Why this time', onClick: () => go('page/why') })
+    rows.push({ icon: 'ic_finder', label: 'Live finder', onClick: () => go('page/finder') })
+  }
+  rows.push({ icon: 'ic_gear', label: 'Settings', onClick: () => go('page/settings') })
+  rows.push({
+    icon: 'ic_demo', label: 'Demo', sub: ctx.demo ? 'Tap to go live' : 'Simulated Dhaka', value: ctx.demo ? 'On' : 'Off',
     onClick: () => {
       setDemo(!ctx.demo)
-      repaint()
+      draw(true)
     },
   })
-  s.footer(y, goBack)
+  rows.push({ button: 'Tonight', onClick: goBack })
+  list.show({ title: 'More', demo: ctx.demo, red, rows, onBack: goBack }, keep)
 }
 
 Page({
   build() {
-    if (!passHome()) draw()
+    if (passHome()) return
+    list = createList()
+    draw()
   },
   onResume() {
-    if (scene && !passHome()) keepScroll(draw)
+    if (list && !passHome()) draw(true)
   },
   onDestroy() {
-    scene = null
+    list = null
   },
 })

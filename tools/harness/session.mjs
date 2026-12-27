@@ -19,6 +19,8 @@ export const E = {
 }
 // Documented on docs.zepp.com but absent from the type package.
 const EXTRA_PROP = { ALPHA: 390 }
+// Missing from the type package, confirmed on the Active Max firmware.
+const FIRMWARE_PROP = { UPDATE_DATA: 53, UPDATE_ITEM: 66 }
 export const nameOf = (group, v) => Object.keys(E[group]).find((k) => E[group][k] === v)
 const clone = (v) => (v === undefined ? undefined : typeof v === 'object' && v !== null ? JSON.parse(JSON.stringify(v)) : v)
 
@@ -272,9 +274,30 @@ export class Session {
     if (f) this.guard('gesture', () => f(GEN['@zos/interaction']['GESTURE_' + dir.toUpperCase()]))
     return !!f
   }
+  /** Finish the open keyboard with this text, or cancel it with null. */
+  async type(text) {
+    const k = this.keyboard
+    if (!k) return this.err('type', new Error('no keyboard is open'))
+    this.guard('keyboard', () => (text === null ? k.onCancel?.(null, {}) : k.onComplete(null, { data: text })))
+    if (this.keyboard === k) this.err('keyboard', new Error('left open after it was used'))
+    await flush()
+  }
+  /** Scroll so that the point y (screen coordinates now) is near the middle; returns its new y. */
+  reveal(y) {
+    const list = this.page.widgets.find((w) => w.type === 'SCROLL_LIST')
+    const at = () => (list ? list.scrollY : this.page.scrollY)
+    const before = at()
+    this.scroll(y - (list ? 0 : before) - this.dev.height / 2)
+    return y + (list ? before : 0) - at()
+  }
   scroll(dy) {
     if (!this.page) return
     const d = buildDrawList(this)
+    const list = this.page.widgets.find((w) => w.type === 'SCROLL_LIST')
+    if (list) {
+      list.scrollY = Math.max(0, Math.min(Math.max(0, d.listHeight - this.dev.height), list.scrollY + dy))
+      return
+    }
     this.page.scrollY = Math.max(0, Math.min(Math.max(0, d.contentHeight - this.dev.height), this.page.scrollY + dy))
   }
   #pick(x, y, forDrag) {
@@ -558,8 +581,8 @@ const CANVAS_NEEDS = {
 }
 const CANVAS_OPS = [...new Set(API.enums.canvas)].filter((m) => /^(draw|stroke|clear|setPaint|transform)/.test(m))
 
-function strictEnum(s, group, extra = {}) {
-  return new Proxy({ ...E[group], ...extra }, {
+function strictEnum(s, group, extra = {}, known = {}) {
+  return new Proxy({ ...E[group], ...extra, ...known }, {
     get(t, k) {
       if (typeof k !== 'string') return undefined
       if (!(k in t)) s.err('@zos/ui', new Error(`${group}.${k} is not in the device types`))
@@ -571,7 +594,7 @@ function strictEnum(s, group, extra = {}) {
 
 function uiModule(s) {
   let seq = 1
-  const propName = new Map([...Object.entries(E.prop), ...Object.entries(EXTRA_PROP)].map(([k, v]) => [v, k]))
+  const propName = new Map([...Object.entries(E.prop), ...Object.entries(EXTRA_PROP), ...Object.entries(FIRMWARE_PROP)].map(([k, v]) => [v, k]))
   function make(type, param, parent) {
     const tn = nameOf('widget', type)
     if (!tn) s.err('createWidget', new Error('unknown widget type ' + String(type)))
@@ -605,6 +628,14 @@ function uiModule(s) {
         } else if (PROP_KEY[n]) {
           setP(PROP_KEY[n], v)
           check(w, { [PROP_KEY[n]]: v }, 'update')
+        } else if (tn === 'SCROLL_LIST' && n === 'UPDATE_DATA') {
+          Object.assign(w.p, v)
+          if (!v.on_page) w.scrollY = 0
+          checkList(w)
+        } else if (tn === 'SCROLL_LIST' && n === 'UPDATE_ITEM') {
+          if (!w.p.data_array[v.index]) return s.err('UPDATE_ITEM', new Error('no item ' + v.index)), false
+          w.p.data_array[v.index] = v.item_data
+          checkList(w)
         } else w.p[n.toLowerCase()] = v
         return true
       },
@@ -664,9 +695,22 @@ function uiModule(s) {
         api.strokeRect = (o) => add('strokeRect', o) // in the online docs, absent from the type package
     }
     widgets.set(api, w)
+    if (tn === 'SCROLL_LIST') checkList(w)
     return w
   }
   const widgets = new Map()
+  // Every item has a type, every text the type shows is a string, every image exists as a name.
+  function checkList(w) {
+    const p = w.p, bad = (m) => s.err('SCROLL_LIST', new Error(m))
+    if (p.data_count !== p.data_array.length || p.item_config_count !== p.item_config.length || p.data_type_config_count !== p.data_type_config.length) bad('a count does not match its array')
+    p.data_array.forEach((d, i) => {
+      const range = p.data_type_config.find((c) => i >= c.start && i <= c.end)
+      const cfg = range && p.item_config.find((c) => c.type_id === range.type_id)
+      if (!cfg) return bad(`item ${i} has no type`)
+      for (const v of cfg.text_view) check(w, { ...v, text: d[v.key] }, `item ${i} ${v.key}`)
+      for (const v of cfg.image_view) if (!d[v.key]) bad(`item ${i} has no image ${v.key}`)
+    })
+  }
   function check(w, p, how) {
     for (const k of ['x', 'y', 'w', 'h', 'radius', 'text_size', 'center_x', 'center_y', 'angle', 'start_angle', 'end_angle', 'alpha', 'pos_x', 'pos_y', 'color'])
       if (k in p && p[k] !== undefined && !Number.isFinite(p[k])) s.err(`${how} ${w.type}`, new Error(`${k} is ${String(p[k])}`))
@@ -688,7 +732,7 @@ function uiModule(s) {
   const px = (v) => Math.round((v * s.dev.width) / 480)
   return {
     widget: strictEnum(s, 'widget'),
-    prop: strictEnum(s, 'prop', EXTRA_PROP),
+    prop: strictEnum(s, 'prop', EXTRA_PROP, FIRMWARE_PROP),
     align: strictEnum(s, 'align'),
     text_style: strictEnum(s, 'text_style'),
     event: strictEnum(s, 'event'),
@@ -699,6 +743,13 @@ function uiModule(s) {
       return w.api
     },
     deleteWidget: del,
+    inputType: { CHAR: 1, NUM: 2, VOICE: 3 },
+    createKeyboard(o) {
+      if (s.keyboard) s.err('createKeyboard', new Error('a keyboard is already open'))
+      if (o.inputType === undefined || typeof o.onComplete !== 'function') s.err('createKeyboard', new Error('needs inputType and onComplete'))
+      s.keyboard = o
+    },
+    deleteKeyboard: () => void (s.keyboard = null),
     getTextLayout(text, o) {
       const wrap = o.wrapped === undefined || o.wrapped
       const l = layoutText(text, o.text_size, o.text_width, wrap && o.text_width ? 'wrap' : 'none', o.rows_max || Infinity)

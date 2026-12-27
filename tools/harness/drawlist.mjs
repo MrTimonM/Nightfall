@@ -162,13 +162,18 @@ export function buildDrawList(s) {
 
   function scrollList(w, sink, ctx, x, y, ww, hh, label) {
     const p = w.p, kids = []
-    let yy = -w.scrollY
-    ;(p.data_array || []).slice(0, p.data_count ?? Infinity).forEach((d, idx) => {
+    const rows = (p.data_array || []).slice(0, p.data_count ?? Infinity)
+    const typeOf = (d, idx) => {
       const tc = (p.data_type_config || []).find((c) => idx >= c.start && idx <= c.end)
       const id = d.type_id ?? tc?.type_id
-      const cfg = (p.item_config || []).find((c) => c.type_id === id) || (p.item_config || [])[0]
+      return (p.item_config || []).find((c) => c.type_id === id) || (p.item_config || [])[0]
+    }
+    const height = rows.reduce((n, d, i) => n + num(typeOf(d, i)?.item_height) + num(p.item_space), 0)
+    let yy = -w.scrollY
+    rows.forEach((d, idx) => {
+      const cfg = typeOf(d, idx)
       if (!cfg) return
-      const total = { up: 1e6, box: [ctx.ox + x, ctx.oy + y, ww, hh] }
+      const total = { up: Math.max(0, height - hh), from: w.scrollY, box: [ctx.ox + x, ctx.oy + y, ww, hh] }
       const c2 = { ...ctx, ox: ctx.ox + x, oy: ctx.oy + y + yy, scroll: total }
       const items = [{ k: 'rect', x: 0, y: 0, w: ww, h: cfg.item_height, r: num(cfg.item_bg_radius), color: color(cfg.item_bg_color, label), alpha: 255 }]
       for (const v of cfg.fill_view || []) items.push({ k: 'rect', x: num(v.x), y: num(v.y), w: v.w, h: v.h, r: num(v.radius), color: color(d[v.key], label), alpha: num(v.alpha, 255) })
@@ -178,10 +183,11 @@ export function buildDrawList(s) {
       }
       for (const v of cfg.text_view || []) text(items, { kind: 'TEXT', text: d[v.key] ?? '', text_size: v.text_size, x: num(v.x), y: num(v.y), w: v.w, h: v.h, ah: v.align_h ?? E.align.CENTER_H, av: v.align_v ?? E.align.CENTER_V, mode: v.text_style === E.text_style.WRAP ? 'wrap' : 'ellipsis', color: v.color }, c2)
       kids.push({ k: 'layer', x: 0, y: yy, w: ww, h: cfg.item_height, alpha: 255, items })
-      out.hits.push(hit(w, ctx, x, y + yy, ww, cfg.item_height, `${label}[${idx}]`, () => p.item_click_func?.(w.api, idx, '')))
+      out.hits.push(hit(w, ctx, x, y + yy, ww, cfg.item_height, `${label}[${idx}]`, () => p.item_click_func?.(w.api, idx, 'item')))
       yy += cfg.item_height + num(p.item_space)
     })
     sink.push({ k: 'layer', x, y, w: ww, h: hh, alpha: 255, items: kids, clip: true })
+    out.listHeight = y + yy + w.scrollY
   }
 
   function canvasOp(sink, o, label, ctx) {
@@ -255,7 +261,7 @@ export function outside(dev, [x, y, w, h], r = 0) {
 function bestOutside(s, d, rect, r, scroll) {
   if (!scroll) return outside(s.dev, rect, r)
   let best = Infinity
-  const at = scroll.box ? 0 : d.scrollY
+  const at = scroll.box ? scroll.from || 0 : d.scrollY
   for (let sy = 0; sy <= scroll.up; sy += 6) {
     const y = rect[1] + at - sy
     if (y > s.dev.height) continue

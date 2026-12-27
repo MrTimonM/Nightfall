@@ -18,7 +18,7 @@ Target: Zepp OS API_LEVEL 4.2. Amazfit Active Max (round 480x480) and Bip 6 (rec
 
 ## Types
 ```
-Site  = { id, name, lat, lon, source:'gps'|'manual'|'preset'|'demo', zone:Zone, fixUtc:number|null }
+Site  = { id, name, lat, lon, source:'gps'|'manual'|'city'|'preset'|'demo', zone:Zone, fixUtc:number|null }
 Zone  = { kind:'device', offsetMin } | { kind:'fixed', offsetMin } | { kind:'rule', stdMin, rule:'EU'|'US'|'AU'|'NZ'|'CL' , abbr? }
 Night = { startUtc, endUtc, dateKey:'YYYY-MM-DD' }          // local noon -> next local noon; dateKey = evening date
 Window= { startUtc, endUtc, peakUtc, peakAltDeg, moonFree:boolean, moonIllum:0..1, cloudPct:number|null }
@@ -79,7 +79,8 @@ saveSettings(patch) ; setSite(site) ; setDemo(on) ; clearCache()
 context() -> { site, zone, demo, settings, nowUtc:()=>ms }     // demo => fixed Dhaka site, clock starts 2027-06-14T18:00Z (00:00 local 15 Jun) and ticks
 getClouds(site, nowUtc) -> {hours:CloudHour[], fetchedUtc}|null ; putClouds(site, hours, fetchedUtc)
 cached(key, producer)        // per-app-run memo in getApp globalData
-PRESETS: Site[]              // Dhaka, Sydney, Tromsø, La Palma, Flagstaff, Atacama (San Pedro), etc. with right zones
+PRESETS: Site[]              // three examples: Dhaka, Cox's Bazar, Sydney
+recentSites() -> Site[], clearRecent()   // last five searched or typed places
 ```
 ## lib/state/weather-client.js (DEVICE): fetchClouds(pageThis, site, cb(err, {hours,fetchedUtc}))  // via ZML this.request; pages using it wrap in BasePage
 ## lib/data/sky.js  (owner: ASSETS), J2000 equatorial unit vectors, flat arrays

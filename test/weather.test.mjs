@@ -98,3 +98,32 @@ test('side service gives up on a hung request', async (t) => {
   t.mock.timers.tick(15000)
   assert.equal((await p).e, 'timeout')
 })
+
+test('city search sends the typed text only and returns places with a zone', async () => {
+  let sent
+  const results = [
+    { id: 1336135, name: 'Khulna', latitude: 22.80979, longitude: 89.56439, timezone: 'Asia/Dhaka', country: 'Bangladesh', admin1: 'Khulna Division' },
+    { id: 9, name: 'Cairo', latitude: 30.06, longitude: 31.25, timezone: 'Africa/Cairo', country: 'Egypt' },
+    { id: 8, name: 'Oslo', latitude: 59.91, longitude: 10.75, timezone: 'Europe/Oslo', country: 'Norway', admin1: 'Oslo' },
+    { id: 7, name: 'Nowhere', latitude: 1, longitude: 2, timezone: 'Mars/Base' },
+    { id: 6, name: 'Broken', latitude: 'x', longitude: 2 },
+  ]
+  const r = await ask({ method: 'places', params: { q: ' São Paulo & x ' } }, async (o) => { sent = o; return { status: 200, body: { results } } })
+  assert.equal(sent.url, 'https://geocoding-api.open-meteo.com/v1/search?name=S%C3%A3o%20Paulo%20%26%20x&count=8&language=en&format=json')
+  assert.equal(r.ok, 1)
+  assert.deepEqual(r.p[0], { id: 'city-1336135', name: 'Khulna', region: 'Khulna Division, Bangladesh', lat: 22.8098, lon: 89.5644, zone: { kind: 'fixed', offsetMin: 360 } })
+  assert.equal(r.p[1].zone.kind, 'table')
+  assert.deepEqual([r.p[2].region, r.p[2].zone], ['Norway', { kind: 'rule', stdMin: 60, rule: 'EU' }])
+  assert.equal(r.p[3].zone, null)
+  assert.equal(r.p.length, 4)
+  assert.deepEqual(await ask({ method: 'places', params: { q: 'zzzz' } }, async () => ({ status: 200, body: '{"generationtime_ms":0.5}' })), { ok: 1, p: [] })
+})
+
+test('city search names each failure', async () => {
+  const e = async (f, q = 'Dhaka') => (await ask({ method: 'places', params: { q } }, f)).e
+  assert.equal(await e(async () => ({ status: 429, body: '' })), 'rate_limited')
+  assert.equal(await e(async () => ({ status: 400, body: '{"error":true}' })), 'bad_response')
+  assert.equal(await e(async () => ({ status: 200, body: 'oops' })), 'bad_response')
+  assert.equal(await e(async () => { throw new Error('net') }), 'offline')
+  for (const q of ['', ' a ', 7]) assert.equal(await e(async () => assert.fail('must not fetch'), q), 'bad_request')
+})

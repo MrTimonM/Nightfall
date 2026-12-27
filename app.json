@@ -4,7 +4,7 @@
     "appId": 20977,
     "appName": "Nightfall",
     "appType": "app",
-    "version": { "code": 1, "name": "1.0.0" },
+    "version": { "code": 2, "name": "1.1.0" },
     "icon": "icon.png",
     "vender": "Nightfall",
     "description": "Find the bright centre of the Milky Way: when to look, which way to face and how high to look up."

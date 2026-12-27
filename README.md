@@ -50,12 +50,12 @@ API level 4.2. Targets: Amazfit Active Max (round, 480x480), checked in the simu
 | `device:os.local_storage` | Saved place and settings |
 | `data:os.device.info` | Screen size and shape |
 
-The sky calculations need no phone or internet. Cloud forecasts are off until you turn them on. Then the position, rounded to 0.1 degree, goes through the phone to Open-Meteo. There are no accounts or analytics. More > Settings > Clear cache removes stored forecasts.
+The sky calculations need no phone or internet. Cloud forecasts are off until you turn them on. Then the position, rounded to 0.1 degree, goes through the phone to Open-Meteo. City search sends only the name you type, when you search; typed coordinates stay on the watch. There are no accounts or analytics. More > Settings > Clear cache removes stored forecasts.
 
-Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Its free service is for non-commercial use.
+Weather data and city search by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0); place data by [GeoNames](https://www.geonames.org/). Its free service is for non-commercial use.
 
 ## Layout
 
-`lib/astro`, `lib/time`, `lib/logic`: pure calculations. `lib/device`: sensors. `lib/state`: settings and cache. `lib/ui`, `page`: screens. `app-side`: phone-side weather. `tools`: artwork, fixtures, renderer, QR. `test`: tests.
+`lib/astro`, `lib/time`, `lib/logic`: pure calculations. `lib/device`: sensors. `lib/state`: settings and cache. `lib/ui`, `page`: screens. `app-side`: phone-side weather and city search. `tools`: artwork, fixtures, renderer, QR. `test`: tests.
 
 More: [astronomy notes](docs/ASTRONOMY.md), [licences](docs/LICENSES.md), [demo script and store text](docs/DEMO.md), [watch checklist](docs/HARDWARE_CHECKLIST.md).

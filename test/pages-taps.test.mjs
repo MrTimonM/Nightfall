@@ -26,15 +26,13 @@ for (const page of PAGES)
         await probe.close()
         for (let i = 0; i < n; i++) {
           const s = await open(page, shape, name)
-          const max = Math.max(0, buildDrawList(s).contentHeight - s.dev.height)
           const at = targets(s)[i]
           if (!at) {
             bad.add(`${name}: control ${i} is not there every time`)
             continue
           }
-          const cy = at.y + at.h / 2
-          s.page.scrollY = Math.max(0, Math.min(max, cy - s.dev.height / 2))
-          const what = await s.tap(Math.round(at.x + at.w / 2), Math.round(cy - s.page.scrollY))
+          const y = s.reveal(at.y + at.h / 2)
+          const what = await s.tap(Math.round(at.x + at.w / 2), Math.round(y))
           pressed++
           await s.advance(900)
           for (const e of s.log.errors) bad.add(`${name}, ${what}: ${e.where}: ${e.message}`)

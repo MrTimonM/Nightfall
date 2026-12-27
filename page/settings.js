@@ -1,94 +1,93 @@
 import { context, saveSettings, setDemo, clearCache } from '../lib/state/app-state.js'
-import { createScene, keepScroll, toTop } from '../lib/ui/tonight-scene.js'
-import { setText } from '../lib/ui/kit.js'
+import { createList } from '../lib/ui/list.js'
+import { createScene, toTop } from '../lib/ui/tonight-scene.js'
 import { goBack, goHome } from '../lib/ui/tonight-nav.js'
 
 const NORTH = ['auto', 'magnetic', 'true']
 const NORTH_TEXT = { auto: 'Auto', magnetic: 'Magnetic', true: 'True' }
 
-let scene = null
-let asking = false // weather consent text is open
+let list = null
+let scene = null // weather consent text, a page of its own
+let asking = false
 
-function redraw() {
-  if (scene) scene.clear()
+const onOff = (v) => (v ? 'On' : 'Off')
+
+function redraw(keep) {
   const ctx = context()
+  if (scene) {
+    scene.clear()
+    scene = null
+    toTop()
+  }
+  if (!asking) return drawList(ctx, keep)
+  list.clear()
   scene = createScene(ctx.settings.red)
-  if (asking) drawConsent(scene)
-  else drawList(scene, ctx)
+  drawConsent(scene)
 }
 
-function drawList(s, ctx) {
+function drawList(ctx, keep) {
   const set = ctx.settings
-  let y = s.header('Settings', ctx.demo, goBack)
-  const row = (o) => {
-    const w = s.row({ ...o, y, h: o.sub ? 84 : 76 })
-    y += (o.sub ? 84 : 76) + 10
-    return w
-  }
-  const onOff = (v) => (v ? 'On' : 'Off')
-  // Simple switches change their own text. Red mode repaints everything.
-  const toggle = (label, key, sub) => {
+  const rows = []
+  // A simple switch changes its own text. Red mode, weather and demo repaint the list in place.
+  const toggle = (label, sub, key) => {
     let on = !!set[key]
-    const w = row({
-      label, sub, value: onOff(on), valueW: 70,
+    const at = rows.length
+    rows.push({
+      label, sub, value: onOff(on),
       onClick: () => {
         on = !on
         saveSettings({ [key]: on })
-        setText(w, onOff(on))
+        list.update(at, { value: onOff(on) })
       },
     })
   }
-  row({
-    label: 'Red mode', sub: 'Protects night vision', value: onOff(set.red), valueW: 70,
+  rows.push({
+    label: 'Red mode', sub: 'Protects night vision', value: onOff(set.red),
     onClick: () => {
       saveSettings({ red: !set.red })
-      keepScroll(redraw)
+      redraw(true)
     },
   })
-  toggle('Vibration', 'haptics', 'One pulse on the core')
-  toggle('12-hour time', 'h12')
+  toggle('Vibration', 'One pulse on the core', 'haptics')
+  toggle('12-hour time', undefined, 'h12')
 
   let north = Math.max(0, NORTH.indexOf(set.compassRef))
-  const northRow = row({
+  const compassAt = rows.length
+  rows.push({
     label: 'Compass', sub: 'North reference', value: NORTH_TEXT[NORTH[north]], valueW: 130,
     onClick: () => {
       north = (north + 1) % NORTH.length
       saveSettings({ compassRef: NORTH[north] })
-      setText(northRow, NORTH_TEXT[NORTH[north]])
+      list.update(compassAt, { value: NORTH_TEXT[NORTH[north]] })
     },
   })
-  y = s.paragraph({
-    y, size: 23, w: 360, color: s.t.muted,
-    text: 'Magnetic adds the local correction, True adds none. Auto assumes magnetic and warns where that is uncertain.',
-  }) + 14
-
-  row({
-    label: 'Cloud forecast', sub: 'Through your phone', value: onOff(set.weatherConsent === true), valueW: 70,
+  rows.push({ note: 'Magnetic adds the local correction, True adds none. Auto assumes magnetic and warns where that is uncertain.', size: 23 })
+  rows.push({
+    label: 'Cloud forecast', sub: 'Through your phone', value: onOff(set.weatherConsent === true),
     onClick: () => {
       if (set.weatherConsent === true) saveSettings({ weatherConsent: false })
       else asking = true
-      if (!asking) return keepScroll(redraw)
-      redraw()
-      toTop()
+      redraw(true)
     },
   })
-  s.label({ y, h: 32, text: 'Weather data by Open-Meteo.com', size: 23, color: s.t.muted })
-  y += 44
-  const clear = row({
+  rows.push({ note: 'Weather data by Open-Meteo.com', size: 23 })
+  const clearAt = rows.length
+  rows.push({
     label: 'Clear cache', sub: 'Forecasts and results', value: '', valueW: 110,
     onClick: () => {
       clearCache()
-      setText(clear, 'Cleared')
+      list.update(clearAt, { value: 'Cleared' })
     },
   })
-  row({
-    label: 'Demo', sub: ctx.demo ? 'Simulated sky is on' : 'Simulated sky in Dhaka', value: onOff(ctx.demo), valueW: 70,
+  rows.push({
+    label: 'Demo', sub: ctx.demo ? 'Simulated sky is on' : 'Simulated sky in Dhaka', value: onOff(ctx.demo),
     onClick: () => {
       setDemo(!ctx.demo)
-      keepScroll(redraw)
+      redraw(true)
     },
   })
-  s.footer(y, goHome)
+  rows.push({ button: 'Tonight', onClick: goHome })
+  list.show({ title: 'Settings', demo: ctx.demo, red: set.red, rows, onBack: goBack }, keep)
 }
 
 function drawConsent(s) {
@@ -96,12 +95,10 @@ function drawConsent(s) {
     asking = false
     saveSettings({ weatherConsent: yes })
     redraw()
-    toTop()
   }
   let y = s.header('Cloud forecast', context().demo, () => {
     asking = false
     redraw()
-    toTop()
   })
   y = s.paragraph({
     y, size: 27, w: 380,
@@ -119,9 +116,10 @@ function drawConsent(s) {
 Page({
   build() {
     asking = false
+    list = createList()
     redraw()
   },
   onDestroy() {
-    scene = null
+    scene = list = null
   },
 })

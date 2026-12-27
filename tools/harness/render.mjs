@@ -1,6 +1,6 @@
 // Renders a real Nightfall page on a mocked watch. Development render, not a device capture.
 //   node tools/harness/render.mjs <page> --shape r|s --scenario <name> [--params json] [--red]
-//     [--tap x,y] [--drag x1,y1,x2,y2] [--crown n] [--gesture up] [--scroll dy] [--advance ms] [--pause] [--resume]
+//     [--tap x,y] [--drag x1,y1,x2,y2] [--crown n] [--gesture up] [--scroll dy] [--type text] [--advance ms] [--pause] [--resume]
 //     [--follow] [--full] --out file.png
 // Actions run in the order given. Coordinates are device pixels.
 import { spawnSync } from 'node:child_process'
@@ -40,7 +40,7 @@ async function main(argv) {
     if (!a.startsWith('--')) page = a.replace(/^page\//, '').replace(/\.js$/, '')
     else if (['--red', '--full', '--follow'].includes(a)) o[a.slice(2)] = true
     else if (['--pause', '--resume'].includes(a)) o.actions.push([a.slice(2)])
-    else if (['--tap', '--drag', '--crown', '--gesture', '--scroll', '--advance'].includes(a)) o.actions.push([a.slice(2), argv[++i]])
+    else if (['--tap', '--drag', '--crown', '--gesture', '--scroll', '--advance', '--type'].includes(a)) o.actions.push([a.slice(2), argv[++i]])
     else if (['--shape', '--scenario', '--params', '--out'].includes(a)) o[a.slice(2)] = argv[++i]
     else throw new Error('Unknown option ' + a)
   }
@@ -58,6 +58,7 @@ async function main(argv) {
     else if (k === 'crown') r = s.crown(+v)
     else if (k === 'gesture') r = s.gesture(v)
     else if (k === 'scroll') r = s.scroll(+v)
+    else if (k === 'type') await s.type(v)
     else if (k === 'advance') await s.advance(+v)
     else s[k]()
     actions.push({ [k]: v ?? true, hit: r ?? null })

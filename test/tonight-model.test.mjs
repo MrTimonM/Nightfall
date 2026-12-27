@@ -115,12 +115,9 @@ test('moon events and disc', () => {
   }
 })
 
-test('manual steppers clamp latitude and offset, wrap longitude', () => {
-  assert.equal(m.stepField('lat', 89.5, 1), 90)
-  assert.equal(m.stepField('lon', 179.5, 1), -179.5)
-  assert.equal(m.stepField('lon', -179.99, -0.02), 179.99)
-  assert.equal(m.stepField('offset', 840, 60), 840)
-  assert.equal(m.stepField('lat', 0.1, 0.2), 0.3)
+test('offset stepper walks the offsets in use and stops at the ends', () => {
+  assert.deepEqual([330, 345, 720, 840, -720, 0, 7].map((o) => m.stepOffset(o, 1)), [345, 360, 765, 840, -660, 60, 60])
+  assert.deepEqual([345, 330, -720, 7].map((o) => m.stepOffset(o, -1)), [330, 300, -720, 0])
   assert.equal(m.fieldText('lat', -33.87), '33.87° S')
   assert.equal(m.fieldText('lon', -70.5), '70.50° W')
   assert.equal(m.fieldText('offset', 345), 'UTC+5:45')

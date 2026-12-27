@@ -34,6 +34,8 @@ function readApi() {
   }
   // The type package declares these on the namespace interfaces instead of as module exports.
   for (const n of [...members('IHmUIExtensionFunction'), ...members('IHmUIFunction')]) if (!api['@zos/ui'].has(n)) api['@zos/ui'].set(n, 'function')
+  // Used with createKeyboard; confirmed on the Active Max firmware.
+  if (!api['@zos/ui'].has('inputType')) api['@zos/ui'].set('inputType', 'const')
   api.enums = {
     widget: members('IHmUIWidgetType'),
     prop: members('IHmUIPropertyType'),

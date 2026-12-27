@@ -454,6 +454,26 @@ def ic_info(c):
     c.shape(LAV, seg(c, 22, 21.4, 22, 29, 3.6))
 
 
+def ic_search(c):
+    c.shape(LAV, ring(c, 19.5, 19.5, 11.2, ICON_W))
+    c.shape(LAV, seg(c, 28.2, 28.2, 35, 35, 4.0))
+
+
+def ic_coords(c):
+    # a globe: outline, equator and one meridian
+    c.shape(LAV, ring(c, 22, 22, 15, ICON_W))
+    c.shape(LAV, seg(c, 8.5, 22, 35.5, 22, 2.6))
+    q = np.hypot((c.x - 22) / 6.6, (c.y - 22) / 14.0)
+    c.shape(LAV, (np.abs(q - 1) * 6.6 - 1.4))
+
+
+def ic_finder(c):
+    c.shape(LAV, circle(c, 22, 22, 18))
+    a = np.radians(45)
+    pts = [(22 + (x * np.cos(a) - y * np.sin(a)), 22 + (x * np.sin(a) + y * np.cos(a))) for x, y in pointer(0, 0, 0.13)]
+    c.shape((0, 0, 0), polygon(c, [(float(x) + 1.6, float(y) - 1.6) for x, y in pts]) - 0.4)
+
+
 def ic_back(c):
     c.shape(LAV, path(c, [(26.5, 10.5), (15, 22), (26.5, 33.5)], 3.8))
 
@@ -479,6 +499,9 @@ ASSETS = {
     "ic_red": (44, 44, ic_red),
     "ic_demo": (44, 44, ic_demo),
     "ic_info": (44, 44, ic_info),
+    "ic_search": (44, 44, ic_search),
+    "ic_coords": (44, 44, ic_coords),
+    "ic_finder": (44, 44, ic_finder),
     "ic_back": (44, 44, ic_back),
 }
 

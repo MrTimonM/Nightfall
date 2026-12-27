@@ -16,8 +16,8 @@ const RETRY = 10 * 60000
 
 // Vertical layout in design units. Rectangular screens have 74 more to share.
 const L = ROUND
-  ? { sky: -14, title: 34, time: 224, sub: 289, place: 323, pill: 366, pillW: 264, pillH: 62, more: 432 }
-  : { sky: 0, title: 38, time: 270, sub: 340, place: 380, pill: 430, pillW: 330, pillH: 70, more: 506 }
+  ? { sky: -14, title: 52, time: 224, sub: 289, place: 323, pill: 366, pillW: 264, pillH: 62, more: 432 }
+  : { sky: 0, title: 46, time: 270, sub: 340, place: 380, pill: 430, pillW: 330, pillH: 70, more: 506 }
 
 let page = null
 let scene = null

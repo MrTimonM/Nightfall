@@ -186,26 +186,20 @@ test('forecasts need consent, match the site, expire, survive relaunch and stay 
   assert.equal(S.getClouds(manual, now).fetchedUtc, now)
   assert.ok(!Z.disk.get('nf.clouds').includes('24.12'))
   assert.equal(S.getClouds(manual, now + 6 * HOUR), null)
-  assert.equal(S.getClouds(S.PRESETS[3], now), null)
+  assert.equal(S.getClouds(S.PRESETS[2], now), null)
   S.setDemo(true)
   assert.equal(S.getClouds(manual, now), null)
   S.setDemo(false)
-  for (let i = 0; i < 6; i++) S.putClouds(S.PRESETS[i], hours, now)
+  for (let i = 0; i < 6; i++) S.putClouds({ ...S.PRESETS[0], lat: 10 + i }, hours, now)
   assert.equal(JSON.parse(Z.disk.get('nf.clouds')).length, 3)
   S.saveSettings({ weatherConsent: false })
   assert.equal(Z.disk.has('nf.clouds'), false)
   S.saveSettings({ weatherConsent: true })
-  assert.equal(S.getClouds(S.PRESETS[5], now), null)
+  assert.equal(S.getClouds({ ...S.PRESETS[0], lat: 15 }, now), null)
 })
 
 test('presets are valid sites whose zones match ICU in January and July', () => {
-  const tz = {
-    dhaka: 'Asia/Dhaka', 'coxs-bazar': 'Asia/Dhaka', hanle: 'Asia/Kolkata', 'wadi-rum': 'Asia/Amman', tromso: 'Europe/Oslo',
-    'la-palma': 'Atlantic/Canary', windhoek: 'Africa/Windhoek', 'cherry-springs': 'America/New_York', flagstaff: 'America/Phoenix',
-    'death-valley': 'America/Los_Angeles', 'mauna-kea': 'Pacific/Honolulu', atacama: 'America/Santiago', uluru: 'Australia/Darwin',
-    sydney: 'Australia/Sydney', tekapo: 'Pacific/Auckland',
-  }
-  assert.ok(S.PRESETS.length >= 10)
+  const tz = { dhaka: 'Asia/Dhaka', 'coxs-bazar': 'Asia/Dhaka', sydney: 'Australia/Sydney' }
   assert.deepEqual(S.PRESETS.map((p) => p.id).sort(), Object.keys(tz).sort())
   for (const p of S.PRESETS) {
     assert.equal(S.setSite(p), true, p.name)
@@ -215,6 +209,32 @@ test('presets are valid sites whose zones match ICU in January and July', () => 
       assert.equal(offsetMinAt(p.zone, u), (m[1] === '-' ? -1 : 1) * (m[2] * 60 + +m[3]), p.name)
     }
   }
+})
+
+test('searched and typed places are remembered: newest first, five at most, no repeats, and can be cleared', () => {
+  const place = (i, source = 'city') => ({ id: source + i, name: 'P' + i, lat: i, lon: i, source, zone: { kind: 'fixed', offsetMin: 0 }, fixUtc: null })
+  S.clearRecent()
+  S.setSite(S.PRESETS[0])
+  S.setSite({ ...place(1), id: 'gps', source: 'gps' })
+  assert.deepEqual(S.recentSites(), [])
+  for (let i = 1; i <= 7; i++) S.setSite(place(i, i % 2 ? 'city' : 'manual'))
+  S.setSite(place(5))
+  relaunch()
+  assert.deepEqual(S.recentSites().map((r) => r.id), ['city5', 'city7', 'manual6', 'manual4', 'city3'])
+  S.clearRecent()
+  relaunch()
+  assert.deepEqual(S.recentSites(), [])
+  assert.equal(S.getState().site.id, 'city5')
+  Z.disk.set('nf.recent', '[{"id":"x"},7,null]')
+  relaunch()
+  assert.deepEqual(S.recentSites(), [])
+})
+
+test('a place with its own clock changes survives a relaunch', () => {
+  const zone = { kind: 'table', offsetMin: 120, moves: [29900000, 180, 30100000, 120] }
+  assert.equal(S.setSite({ id: 'c', name: 'C', lat: 1, lon: 1, source: 'city', zone, fixUtc: null }), true)
+  relaunch()
+  assert.deepEqual(S.getState().site.zone, zone)
 })
 
 // ---- weather client ----------------------------------------------------------------------------
@@ -350,6 +370,24 @@ test('location: waits for a plausible fix, reports it once, then releases GPS', 
   off(); g.emit(); h.cancel(); h.cancel()
   t.mock.timers.tick(120000)
   assert.equal(got.length, 1)
+})
+
+test('location: an unsigned western or southern fix is corrected by its direction letter', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
+  const as = (lat, lon, ns, ew) => {
+    const { got } = fixes()
+    Object.assign(Z.gps, { status: 'A' })
+    Z.gps.getLatitude = (o) => (o.format === 'DMS' ? { direction: ns, degrees: 1 } : lat)
+    Z.gps.getLongitude = (o) => (o.format === 'DMS' ? { direction: ew, degrees: 1 } : lon)
+    Z.gps.emit()
+    off()
+    return [got[0].lat, got[0].lon]
+  }
+  assert.deepEqual(as(34.05, 118.25, 'N', 'W'), [34.05, -118.25])
+  assert.deepEqual(as(34.05, -118.25, 'N', 'W'), [34.05, -118.25])
+  assert.deepEqual(as(33.87, 151.21, 'S', 'E'), [-33.87, 151.21])
+  assert.deepEqual(as(23.81, 90.41, 'N', 'E'), [23.81, 90.41])
+  assert.deepEqual(as(23.81, 90.41, undefined, undefined), [23.81, 90.41])
 })
 
 test('location: timeout, cancel, no hardware, denied, start failure, fix during start', (t) => {
